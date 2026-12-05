@@ -102,24 +102,30 @@
 <script>
 (()=>{
 const $=id=>document.getElementById(id),KEY='mathQuestProgress_v1',points={1:1,2:10,3:20,4:5,5:30,6:50},names={1:'第一級',2:'第二級',3:'第三級',4:'第四級',5:'第五級',6:'第六級'};
-let level=1,qLevel=1,score=0,correctCount=0,stamps=0,answer='',correctAnswer=0,locked=false;
+let level=1,score=0,correctCount=0,stamps=0,answer='',correctAnswer=0,locked=false;
 function save(){try{localStorage.setItem(KEY,JSON.stringify({score,correctCount,stamps}))}catch(e){$('feedback').textContent='無法儲存進度，請確認瀏覽器允許本機儲存。'}}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){score=Number.isInteger(d.score)&&d.score>=0&&d.score<150?d.score:0;correctCount=Number.isInteger(d.correctCount)&&d.correctCount>=0?d.correctCount:0;stamps=Number.isInteger(d.stamps)&&d.stamps>=0?d.stamps:0}}catch(e){}update()}
 function update(){$('score').textContent=`${score} / 150`;$('correctCount').textContent=`${correctCount} 題`;$('stampCount').textContent=`${stamps} 枚`;$('redeemButton').disabled=stamps<1}
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
-function question(){let a,b,op;qLevel=level;
-if(qLevel<=3){op=Math.random()<.5?'+':'−';
-if(qLevel===1){a=rand(0,20);b=rand(0,20)}
-else if(qLevel===2){a=rand(10,99);b=rand(10,99)}
+const store={};
+function gen(lv){let a,b,op,ans;
+if(lv<=3){op=Math.random()<.5?'+':'−';
+if(lv===1){a=rand(0,20);b=rand(0,20)}
+else if(lv===2){a=rand(10,99);b=rand(10,99)}
 else{const big=rand(100,999),other=rand(10,999);if(Math.random()<.5){a=big;b=other}else{a=other;b=big}}
-correctAnswer=op==='+'?a+b:a-b}
-else{const L=qLevel-2,max=L===2?9:L===3?14:19;op=Math.random()<.5?'×':'÷';if(op==='×'){do{a=rand(2,max);b=rand(2,max)}while(L>=3&&((a<10&&b<10)||a===10||b===10||(L===4&&a<15&&b<15)));correctAnswer=a*b}else{do{b=rand(2,max);correctAnswer=rand(2,max)}while((L===2&&b===correctAnswer)||(L>=3&&((b<10&&correctAnswer<10)||b===10||correctAnswer===10||(L===4&&b<15&&correctAnswer<15))));a=b*correctAnswer}}
- $('question').textContent=`${a} ${op} ${b} = ?`;updateTag();$('signButton').disabled=qLevel>3;answer='';locked=false;render();$('feedback').textContent='';$('feedback').className='feedback';$('actionButton').textContent='作答';$('actionButton').dataset.key='enter'}
-function updateTag(){$('questionTag').textContent=`${names[qLevel]}・答對得 ${points[qLevel]} 分`+(level!==qLevel?`（下一題：${names[level]}）`:'')}
-function render(){$('answer').textContent=answer?answer.replace('-','−'):'輸入答案';$('answer').classList.toggle('empty',!answer)}
+ans=op==='+'?a+b:a-b}
+else{const L=lv-2,max=L===2?9:L===3?14:19;op=Math.random()<.5?'×':'÷';if(op==='×'){do{a=rand(2,max);b=rand(2,max)}while(L>=3&&((a<10&&b<10)||a===10||b===10||(L===4&&a<15&&b<15)));ans=a*b}else{do{b=rand(2,max);ans=rand(2,max)}while((L===2&&b===ans)||(L>=3&&((b<10&&ans<10)||b===10||ans===10||(L===4&&b<15&&ans<15))));a=b*ans}}
+return {text:`${a} ${op} ${b} = ?`,ans,answer:''}}
+// 顯示目前等級的題目；該等級尚未答對前，題目維持不變
+function show(){if(!store[level])store[level]=gen(level);const q=store[level];correctAnswer=q.ans;
+$('question').textContent=q.text;$('questionTag').textContent=`${names[level]}・答對得 ${points[level]} 分`;$('signButton').disabled=level>3;
+answer=q.answer||'';locked=false;render();$('feedback').textContent='';$('feedback').className='feedback';$('actionButton').textContent='作答';$('actionButton').dataset.key='enter'}
+// 該等級換新題
+function question(){delete store[level];show()}
+function render(){if(store[level])store[level].answer=answer;$('answer').textContent=answer?answer.replace('-','−'):'輸入答案';$('answer').classList.toggle('empty',!answer)}
 function submit(){if(locked){question();return}if(!answer||answer==='-'){$('feedback').textContent='先輸入答案喔！';$('feedback').className='feedback bad';return}
-if(Number(answer)===correctAnswer){correctCount++;score+=points[qLevel];let got=false;if(score>=150){stamps+=Math.floor(score/150);score%=150;got=true}update();save();$('feedback').textContent=got?'🎉 太棒了！集滿 150 分，獲得印章！':`🎉 答對了！+${points[qLevel]} 分`;$('feedback').className='feedback good';locked=true;$('actionButton').textContent='下一題';$('actionButton').dataset.key='enter'}else{$('feedback').textContent='再想一想，可以修改答案。';$('feedback').className='feedback bad'}}
-function press(k){if(k==='enter'){submit();return}if(locked)return;if(k==='backspace')answer=answer.slice(0,-1);else if(k==='sign'){if(qLevel<=3)answer=answer.startsWith('-')?answer.slice(1):'-'+answer}else if(/^\d$/.test(k)&&answer.replace('-','').length<6)answer+=k;render()}
+if(Number(answer)===correctAnswer){correctCount++;score+=points[level];let got=false;if(score>=150){stamps+=Math.floor(score/150);score%=150;got=true}update();save();$('feedback').textContent=got?'🎉 太棒了！集滿 150 分，獲得印章！':`🎉 答對了！+${points[level]} 分`;$('feedback').className='feedback good';locked=true;$('actionButton').textContent='下一題';$('actionButton').dataset.key='enter'}else{$('feedback').textContent='再想一想，可以修改答案。';$('feedback').className='feedback bad'}}
+function press(k){if(k==='enter'){submit();return}if(locked)return;if(k==='backspace')answer=answer.slice(0,-1);else if(k==='sign'){if(level<=3)answer=answer.startsWith('-')?answer.slice(1):'-'+answer}else if(/^\d$/.test(k)&&answer.replace('-','').length<6)answer+=k;render()}
 function openRedeem(){if(!stamps)return;$('modalTitle').textContent=`確認兌換 ${stamps} 枚印章嗎？`;$('redeemModal').classList.add('show')}
 function closeRedeem(){$('redeemModal').classList.remove('show')}
 const ANIMALS=['🐵','🦁','🐯','🐱','🐶','🐺','🐻','🐻‍❄️','🐨','🐼','🐹','🐭','🐰','🦊','🐮','🐷'];
@@ -130,7 +136,7 @@ $('resultTitle').textContent=`已兌換 ${n} 枚印章`;$('resultAnimals').textC
 $('feedback').textContent='🎁 兌換成功！繼續努力挑戰下一枚印章吧！';$('feedback').className='feedback good'}});
 $('closeResult').addEventListener('click',closeResult);$('resultModal').addEventListener('click',e=>{if(e.target===$('resultModal'))closeResult()});
 $('cancelRedeem').addEventListener('click',closeRedeem);$('redeemButton').addEventListener('click',openRedeem);$('redeemModal').addEventListener('click',e=>{if(e.target===$('redeemModal'))closeRedeem()});
-document.querySelectorAll('.level').forEach(b=>b.addEventListener('click',()=>{level=Number(b.dataset.level);document.querySelectorAll('.level').forEach(x=>x.classList.toggle('active',x===b));updateTag()}));
+document.querySelectorAll('.level').forEach(b=>b.addEventListener('click',()=>{const n=Number(b.dataset.level);if(n===level)return;if(locked)delete store[level];level=n;document.querySelectorAll('.level').forEach(x=>x.classList.toggle('active',x===b));show()}));
 document.querySelectorAll('.key').forEach(b=>b.addEventListener('click',()=>press(b.dataset.key)));$('actionButton').addEventListener('click',()=>press('enter'));
 document.addEventListener('keydown',e=>{
   // 文字或數字輸入欄位取得焦點時，交由瀏覽器／螢幕鍵盤正常處理，
